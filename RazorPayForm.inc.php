@@ -1,64 +1,78 @@
 <?php
 
-import('lib.pkp.classes.form.Form');
+/**
+ * @file plugins/paymethod/razorpay/RazorPayForm.inc.php
+ *
+ * Copyright (c) 2020-2030 openjournaltheme.com
+ *
+ * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+ */
+
+namespace APP\plugins\paymethod\razorpay;
+
+use APP\core\Request;
+use PKP\core\Registry;
+use PKP\db\DAORegistry;
+use PKP\form\Form;
+use PKP\payment\PaymentManager;
+use PKP\payment\QueuedPayment;
+use PKP\payment\QueuedPaymentDAO;
+use Throwable;
 
 class RazorPayForm extends Form
 {
-	var $plugin;
+    protected RazorPayPlugin $plugin;
 
-	/** @var QueuedPayment */
-	var $queuedPayment;
+    protected QueuedPayment $queuedPayment;
 
-	/**
-	 * @param $plugin
-	 * @param $queuedPayment QueuedPayment
-	 */
-	function __construct($plugin, $queuedPayment)
-	{
-		$this->plugin = $plugin;
-		$this->queuedPayment = $queuedPayment;
-		parent::__construct(null);
-	}
+    public function __construct(RazorPayPlugin $plugin, QueuedPayment $queuedPayment)
+    {
+        $this->plugin = $plugin;
+        $this->queuedPayment = $queuedPayment;
+        parent::__construct(null);
+    }
 
-	/**
-	 * @copydoc Form::display()
-	 */
-	function display($request = null, $template = null)
-	{
-		// solution for the queuedPayment bug which should be related to the author but instead to the editor
-		if ($this->queuedPayment->type == 7) {
-			$user = Registry::get('user');
-			$this->queuedPayment->userId = $user->getId();
-			$queuedPaymentDao = DAORegistry::getDAO('QueuedPaymentDAO');
-			$queuedPaymentDao->updateObject($this->queuedPayment->getId(), $this->queuedPayment);
-		}
+    /**
+     * @copydoc Form::display()
+     */
+    public function display($request = null, $template = null)
+    {
+        /** @var Request $request */
+        if ($this->queuedPayment->getType() === PaymentManager::PAYMENT_TYPE_PUBLICATION) {
+            $user = Registry::get('user');
+            if ($user) {
+                $this->queuedPayment->setUserId($user->getId());
+                $queuedPaymentDao = DAORegistry::getDAO('QueuedPaymentDAO'); /** @var QueuedPaymentDAO $queuedPaymentDao */
+                $queuedPaymentDao->updateObject($this->queuedPayment->getId(), $this->queuedPayment);
+            }
+        }
 
-		$templateMgr = TemplateManager::getManager($request);
-		try {
-			$amount = (float) $this->queuedPayment->amount * 100;
+        $templateMgr = \APP\template\TemplateManager::getManager($request);
+        try {
+            $amount = (float) $this->queuedPayment->getAmount() * 100;
 
-			$journal = $request->getJournal();
-			$api = $this->plugin->getApi();
-			$order = $api->order->create([
-				'amount' => $amount,
-				'currency' => $this->queuedPayment->currencyCode,
-			]);
+            $journal = $request->getJournal();
+            $api = $this->plugin->getApi($journal->getId());
+            $order = $api->order->create([
+                'amount' => $amount,
+                'currency' => $this->queuedPayment->getCurrencyCode(),
+            ]);
 
-			$templateMgr->assign('key_id', $this->plugin->getSetting($this->plugin->getCurrentContextId(), 'key_id'));
-			$templateMgr->assign('amount', $amount);
-			$templateMgr->assign('currency', $this->queuedPayment->currencyCode);
-			$templateMgr->assign('order_id', $order->id);
-			$templateMgr->assign('name', $journal->getLocalizedName());
-			$templateMgr->assign('callback_url', $request->url(null, 'payment', 'plugin', array($this->plugin->getName(), 'return'), array('queuedPaymentId' => $this->queuedPayment->getId())));
-			$templateMgr->assign('cancel_url', $request->url(null, 'index'));
+            $templateMgr->assign([
+                'key_id' => $this->plugin->getSetting($journal->getId(), 'key_id'),
+                'amount' => $amount,
+                'currency' => $this->queuedPayment->getCurrencyCode(),
+                'order_id' => $order->id,
+                'name' => $journal->getLocalizedName(),
+                'callback_url' => $request->url(null, 'payment', 'plugin', [$this->plugin->getName(), 'return'], ['queuedPaymentId' => $this->queuedPayment->getId()]),
+                'cancel_url' => $request->url(null, 'index'),
+            ]);
 
-
-			$templateMgr->display($this->plugin->getTemplateResource('paymentForm.tpl'));
-		} catch (\Throwable $th) {
-			error_log('RazorPay transaction exception: ' . $th->getMessage());
-
-			$templateMgr->assign('messageTranslated', 'A transaction error occurred. Please contact the journal manager for details.');
-			$templateMgr->display('frontend/pages/message.tpl');
-		}
-	}
+            $templateMgr->display($this->plugin->getTemplateResource('paymentForm.tpl'));
+        } catch (Throwable $th) {
+            error_log('RazorPay transaction exception: ' . $th->getMessage());
+            $templateMgr->assign('messageTranslated', 'A transaction error occurred. Please contact the journal manager for details.');
+            $templateMgr->display('frontend/pages/message.tpl');
+        }
+    }
 }

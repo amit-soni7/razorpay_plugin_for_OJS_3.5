@@ -1,12 +1,6 @@
-> [!WARNING]
-> **Due to lack of the sponsorship for this plugin, this plugin is no longer maintained. We do not provide any support for this plugin.**
-> - **No updates**: There will be no further updates or bug fixes.
-> - **No support**: We do not offer any support or assistance for this plugin.
-> - **Use at your own risk**: Continue using this plugin at your own risk. We recommend finding an alternative solution that is actively maintained.
-
 # Razorpay Payment Plugin
 
-RazorPay Payment Plugin is a payment gateway plugin integrated with OJS 3. Currently, this plugin supports the OJS version 3.3. 
+RazorPay Payment Plugin is a payment gateway plugin for OJS 3.5+.  
 By using this plugin your journal enables you to receive payment for the below activity :
 
 - Article processing charge
@@ -14,7 +8,8 @@ By using this plugin your journal enables you to receive payment for the below a
 - Issue or Article Download
 
 ## Requirement:
-- OJS version 3.3.x
+- OJS version 3.5.x
+- PHP 8.2+ (tested up to PHP 8.4)
 - Your PHP server has the extension installed: PHP-zip, PHP-curl.
 - You should have a Razorpay account (currently only provided for Indian business only)
 
